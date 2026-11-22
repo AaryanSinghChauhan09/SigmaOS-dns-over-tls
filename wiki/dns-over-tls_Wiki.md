@@ -1,18 +1,18 @@
-# SigmaOS-SigmaOS-dns-over-tls Component Wiki
+# SigmaOS-dns-over-tls Component Wiki
 
 ## Overview
-SigmaOS-SigmaOS-dns-over-tls provides DNS-over-TLS for the SigmaOS operating system. It demonstrates the subsystem and integration within the SigmaOS ecosystem, following the principles of clear abstraction and deterministic initialization.
+SigmaOS-dns-over-tls provides component for the SigmaOS operating system. It demonstrates the subsystem and integration within the SigmaOS ecosystem, following the principles of clear abstraction and deterministic initialization.
 
 ## Principles
-- Single Responsibility
-- SigmaOS-dns-over-tls Abstraction
-- Fail-Fast on SigmaOS-dns-over-tls Initialization Errors
-- Deterministic SigmaOS-dns-over-tls Setup
-- Clear Abstraction Over SigmaOS-dns-over-tls APIs
-- Composition over Inheritance for SigmaOS-dns-over-tls extensions
+- **Single Responsibility**: Each component has a single well-defined purpose
+- **SigmaOS-dns-over-tls Abstraction**: Clear abstraction over the component's APIs and functionality
+- **Fail-Fast on SigmaOS-dns-over-tls Initialization Errors**: Fail-fast principle for initialization errors
+- **Deterministic SigmaOS-dns-over-tls Setup**: Deterministic initialization and configuration
+- **Clear Abstraction Over SigmaOS-dns-over-tls APIs**: Well-defined, clear APIs
+- **Composition over Inheritance for SigmaOS-dns-over-tls extensions**: Use composition patterns for extensions
 
 ## Architecture
-SigmaOS-SigmaOS-dns-over-tls follows a SigmaOS-dns-over-tls pattern:
+SigmaOS-dns-over-tls follows a SigmaOS-dns-over-tls pattern:
 - **SigmaOS-dns-over-tls Core**: Provides SigmaOS-dns-over-tls support, SigmaOS-dns-over-tls management, and SigmaOS-dns-over-tls tracking
 - **Management**: Supports SigmaOS-dns-over-tls management, SigmaOS-dns-over-tls configuration, and SigmaOS-dns-over-tls lifecycle
 - **Tracking**: Supports SigmaOS-dns-over-tls status, SigmaOS-dns-over-tls tracking, and SigmaOS-dns-over-tls lifecycle
@@ -20,10 +20,10 @@ SigmaOS-SigmaOS-dns-over-tls follows a SigmaOS-dns-over-tls pattern:
 
 ## API
 The component provides the following public APIs:
--  - Manage a SigmaOS-dns-over-tls by given configuration
--  - Register a SigmaOS-dns-over-tls by given name
--  - Get SigmaOS-dns-over-tls status and SigmaOS-dns-over-tls availability
--  - Track SigmaOS-dns-over-tls management and SigmaOS-dns-over-tls tracking
+- Manage a SigmaOS-dns-over-tls by given configuration
+- Register a SigmaOS-dns-over-tls by given name
+- Get SigmaOS-dns-over-tls status and SigmaOS-dns-over-tls availability
+- Track SigmaOS-dns-over-tls management and SigmaOS-dns-over-tls tracking
 - Error types for SigmaOS-dns-over-tls failure scenarios or unsupported SigmaOS-dns-over-tls types
 
 ## Test Structure (Arrange-Act-ASSERT)
@@ -32,11 +32,8 @@ All tests follow the AAA pattern:
 2. **Act**: Execute the code under test (SigmaOS-dns-over-tls init, SigmaOS-dns-over-tls management)
 3. **Assert**: Verify the expected SigmaOS-dns-over-tls results
 
-Example:
-
-
 ## Development
-- Follows Rust best practices with 
+- Follows best practices with clear abstraction boundaries
 - SigmaOS-dns-over-tls initialization is best-effort; gracefully degrades on unsupported configurations
 - Comprehensive error types for all SigmaOS-dns-over-tls failure scenarios
 - Unit tests provided for SigmaOS-dns-over-tls management and configuration
