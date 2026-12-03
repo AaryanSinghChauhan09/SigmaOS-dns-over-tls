@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-dns-over-tls: dns over tls component model.
 //!
 //! Real implementation: tlss, events, validation, deterministic storage.
