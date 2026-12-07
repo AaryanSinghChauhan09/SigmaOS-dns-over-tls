@@ -1,20 +1,19 @@
-//! SigmaOS-dns-over-tls — CLI over the persistent tls store.
+//! SigmaOS-dns-over-tls — DoT management via systemd-resolved.
 //!
 //! Commands:
-//!   tls add <id> <name> [kind] [detail]
-//!   tls list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
+//!   global                          Show managed global config
+//!   set-global SERVERS... --tls MODE [--dnssec MODE] [--reload]
+//!   clear-global [--reload]         Remove managed drop-in
+//!   link LINK dns SERVERS...       Per-link DNS servers
+//!   link LINK tls MODE             Per-link DNSOverTLS
+//!   link LINK dnssec MODE          Per-link DNSSEC
+//!   status [LINK]                  resolvectl status
 //!
-//! Store location: `--store PATH`, `$SIGMAOS_DNS_OVER_TLS_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/dns-over-tls.db`.
+//! Env: SIGMAOS_RESOLVED_CONF_D, SIGMAOS_RESOLVECTL, SIGMAOS_RESOLVED_BIN.
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use dns_over_tls::{DnsOverTls, Event, Tls};
+use dns_over_tls::{DnssecMode, Dotls, TlsMode};
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("sigmaos-dns-over-tls: {msg}");
@@ -23,142 +22,180 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-dns-over-tls [--store PATH] <command>\n\
+        "usage: sigmaos-dns-over-tls <command>\n\
          \n\
          commands:\n\
-         \x20 tls add <id> <name> [kind] [detail]\n\
-         \x20 tls list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 global\n\
+         \x20 set-global SERVERS... [--tls no|opportunistic|yes] [--dnssec no|allow-downgrade|yes] [--reload]\n\
+         \x20 clear-global [--reload]\n\
+         \x20 link LINK dns SERVERS...\n\
+         \x20 link LINK tls no|opportunistic|yes\n\
+         \x20 link LINK dnssec no|allow-downgrade|yes\n\
+         \x20 status [LINK]"
     );
     std::process::exit(2);
 }
 
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_DNS_OVER_TLS_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/dns-over-tls.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/dns-over-tls.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("dns-over-tls.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
+fn tls_mode(s: &str) -> Result<TlsMode, ExitCode> {
+    TlsMode::parse(s).map_err(|e| fail(e))
 }
 
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+fn dnssec_mode(s: &str) -> Result<DnssecMode, ExitCode> {
+    Ok(match s {
+        "no" => DnssecMode::No,
+        "yes" => DnssecMode::Yes,
+        _ => DnssecMode::AllowDowngrade,
+    })
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
+    if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match DnsOverTls::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
+    let d = Dotls::new();
+    let has_flag = |f: &str| args.iter().any(|a| a == f);
+    let opt = |f: &str| -> Option<String> {
+        args.iter()
+            .position(|a| a == f)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
     };
 
-    let mut dirty = false;
-    match cmd {
-        "tls" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_tls(Tls {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
+    match args[0].as_str() {
+        "global" => match d.global_config() {
+            Ok((servers, tls, dnssec)) => {
+                println!(
+                    "DNS: {}",
+                    if servers.is_empty() {
+                        "(unset)".into()
+                    } else {
+                        servers.join(" ")
+                    }
+                );
+                println!(
+                    "DNSOverTLS: {}",
+                    tls.map(|t| t.as_str()).unwrap_or("(unset)")
+                );
+                println!(
+                    "DNSSEC: {}",
+                    dnssec.map(|s| s.as_str()).unwrap_or("(unset)")
+                );
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for it in store.tlss() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
+            Err(e) => fail(e),
         },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "set-global" => {
+            let mut servers = Vec::new();
+            for a in &args[1..] {
+                if a.starts_with("--") {
+                    break;
                 }
+                servers.push(a.clone());
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
+            if servers.is_empty() {
+                usage();
+            }
+            let tls = match opt("--tls") {
+                Some(m) => match tls_mode(&m) {
+                    Ok(t) => t,
+                    Err(c) => return c,
+                },
+                None => TlsMode::Opportunistic,
+            };
+            let dnssec = opt("--dnssec").map(|m| dnssec_mode(&m));
+            let dnssec = match dnssec {
+                Some(Ok(d)) => Some(d),
+                Some(Err(c)) => return c,
+                None => None,
+            };
+            match d.set_global(&servers, tls, dnssec) {
+                Ok(()) => {
+                    println!(
+                        "global DoT config written ({} servers, tls={})",
+                        servers.len(),
+                        tls.as_str()
+                    );
+                    if has_flag("--reload") {
+                        match d.reload() {
+                            Ok(()) => println!("systemd-resolved reloaded"),
+                            Err(e) => return fail(e),
+                        }
+                    }
+                    ExitCode::SUCCESS
                 }
+                Err(e) => fail(e),
             }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("tlss: {}", store.tls_count());
-            println!("events: {}", store.event_count());
         }
+        "clear-global" => match d.clear_global() {
+            Ok(true) => {
+                println!("managed drop-in removed");
+                if has_flag("--reload") {
+                    match d.reload() {
+                        Ok(()) => println!("systemd-resolved reloaded"),
+                        Err(e) => return fail(e),
+                    }
+                }
+                ExitCode::SUCCESS
+            }
+            Ok(false) => {
+                println!("no managed config");
+                ExitCode::SUCCESS
+            }
+            Err(e) => fail(e),
+        },
+        "link" => {
+            let Some(link) = args.get(1) else { usage() };
+            match args.get(2).map(String::as_str) {
+                Some("dns") => {
+                    let servers: Vec<String> = args[3..].to_vec();
+                    if servers.is_empty() {
+                        usage();
+                    }
+                    match d.set_link_dns(link, &servers) {
+                        Ok(()) => {
+                            println!("{link}: DNS set");
+                            ExitCode::SUCCESS
+                        }
+                        Err(e) => fail(e),
+                    }
+                }
+                Some("tls") => {
+                    let Some(mode) = args.get(3) else { usage() };
+                    match tls_mode(mode) {
+                        Ok(t) => match d.set_link_tls(link, t) {
+                            Ok(()) => {
+                                println!("{link}: DNSOverTLS={}", t.as_str());
+                                ExitCode::SUCCESS
+                            }
+                            Err(e) => fail(e),
+                        },
+                        Err(c) => c,
+                    }
+                }
+                Some("dnssec") => {
+                    let Some(mode) = args.get(3) else { usage() };
+                    match dnssec_mode(mode) {
+                        Ok(m) => match d.set_link_dnssec(link, m) {
+                            Ok(()) => {
+                                println!("{link}: DNSSEC={}", m.as_str());
+                                ExitCode::SUCCESS
+                            }
+                            Err(e) => fail(e),
+                        },
+                        Err(c) => c,
+                    }
+                }
+                _ => usage(),
+            }
+        }
+        "status" => match d.status(args.get(1).map(String::as_str)) {
+            Ok(out) => {
+                print!("{out}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => fail(e),
+        },
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
