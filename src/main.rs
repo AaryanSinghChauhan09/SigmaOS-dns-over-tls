@@ -37,7 +37,7 @@ fn usage() -> ! {
 }
 
 fn tls_mode(s: &str) -> Result<TlsMode, ExitCode> {
-    TlsMode::parse(s).map_err(|e| fail(e))
+    TlsMode::parse(s).map_err(fail)
 }
 
 fn dnssec_mode(s: &str) -> Result<DnssecMode, ExitCode> {
