@@ -64,22 +64,22 @@ fn main() -> ExitCode {
 
     match args[0].as_str() {
         "global" => match d.global_config() {
-            Ok((servers, tls, dnssec)) => {
+            Ok(cfg) => {
                 println!(
                     "DNS: {}",
-                    if servers.is_empty() {
+                    if cfg.servers.is_empty() {
                         "(unset)".into()
                     } else {
-                        servers.join(" ")
+                        cfg.servers.join(" ")
                     }
                 );
                 println!(
                     "DNSOverTLS: {}",
-                    tls.map(|t| t.as_str()).unwrap_or("(unset)")
+                    cfg.tls.map(|t| t.as_str()).unwrap_or("(unset)")
                 );
                 println!(
                     "DNSSEC: {}",
-                    dnssec.map(|s| s.as_str()).unwrap_or("(unset)")
+                    cfg.dnssec.map(|s| s.as_str()).unwrap_or("(unset)")
                 );
                 ExitCode::SUCCESS
             }

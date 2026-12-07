@@ -96,8 +96,9 @@ pub fn validate_server(server: &str) -> Result<(), DotlsError> {
     // Accept IP literals and hostnames (with optional #sni).
     let host = s.split('#').next().unwrap_or("");
     if host.parse::<std::net::IpAddr>().is_ok() || host.contains('.') {
-        Ok(())
-    } else if !host.is_empty()
+        return Ok(());
+    }
+    if !host.is_empty()
         && host
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
@@ -106,6 +107,17 @@ pub fn validate_server(server: &str) -> Result<(), DotlsError> {
     } else {
         Err(DotlsError::InvalidServer(server.to_string()))
     }
+}
+
+/// Parsed contents of the managed resolved.conf drop-in.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct GlobalConfig {
+    /// `DNS=` servers.
+    pub servers: Vec<String>,
+    /// `DNSOverTLS=` mode.
+    pub tls: Option<TlsMode>,
+    /// `DNSSEC=` mode.
+    pub dnssec: Option<DnssecMode>,
 }
 
 /// DNS-over-TLS backend.
@@ -135,21 +147,17 @@ impl Dotls {
         self.conf_d.join("sigmaos-dns.conf")
     }
 
-    /// Parse the managed drop-in into (servers, tls_mode, dnssec).
-    pub fn global_config(
-        &self,
-    ) -> Result<(Vec<String>, Option<TlsMode>, Option<DnssecMode>), DotlsError> {
+    /// Parse the managed drop-in into a [`GlobalConfig`].
+    pub fn global_config(&self) -> Result<GlobalConfig, DotlsError> {
         let path = self.dropin_path();
         let text = match std::fs::read_to_string(&path) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Ok((Vec::new(), None, None))
+                return Ok(GlobalConfig::default())
             }
             Err(e) => return Err(e.into()),
         };
-        let mut servers = Vec::new();
-        let mut tls = None;
-        let mut dnssec = None;
+        let mut cfg = GlobalConfig::default();
         for line in text.lines() {
             let t = line.trim();
             if t.is_empty() || t.starts_with('#') || t.starts_with(';') {
@@ -160,11 +168,11 @@ impl Dotls {
             };
             match k.trim() {
                 "DNS" => {
-                    servers = v.split_whitespace().map(str::to_string).collect();
+                    cfg.servers = v.split_whitespace().map(str::to_string).collect();
                 }
-                "DNSOverTLS" => tls = Some(TlsMode::parse(v)?),
+                "DNSOverTLS" => cfg.tls = Some(TlsMode::parse(v)?),
                 "DNSSEC" => {
-                    dnssec = Some(match v.trim() {
+                    cfg.dnssec = Some(match v.trim() {
                         "no" => DnssecMode::No,
                         "yes" => DnssecMode::Yes,
                         _ => DnssecMode::AllowDowngrade,
@@ -173,7 +181,7 @@ impl Dotls {
                 _ => {}
             }
         }
-        Ok((servers, tls, dnssec))
+        Ok(cfg)
     }
 
     /// Write the global drop-in: `DNS=` + `DNSOverTLS=` (+ `DNSSEC=`).
@@ -329,10 +337,10 @@ mod tests {
             Some(DnssecMode::Yes),
         )
         .unwrap();
-        let (servers, tls, dnssec) = d.global_config().unwrap();
-        assert_eq!(servers, ["1.1.1.1", "1.0.0.1"]);
-        assert_eq!(tls, Some(TlsMode::Yes));
-        assert_eq!(dnssec, Some(DnssecMode::Yes));
+        let cfg = d.global_config().unwrap();
+        assert_eq!(cfg.servers, ["1.1.1.1", "1.0.0.1"]);
+        assert_eq!(cfg.tls, Some(TlsMode::Yes));
+        assert_eq!(cfg.dnssec, Some(DnssecMode::Yes));
         assert!(d.clear_global().unwrap());
         assert!(!d.clear_global().unwrap());
         let _ = std::fs::remove_dir_all(&dir);
