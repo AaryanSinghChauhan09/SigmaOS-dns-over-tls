@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-dns-over-tls — DoT management via systemd-resolved.
 //!
 //! Commands:
