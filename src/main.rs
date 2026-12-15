@@ -21,9 +21,7 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-dns-over-tls <command>\n\
+const USAGE: &str = "usage: sigmaos-dns-over-tls <command>\n\
          \n\
          commands:\n\
          \x20 global\n\
@@ -32,9 +30,16 @@ fn usage() -> ! {
          \x20 link LINK dns SERVERS...\n\
          \x20 link LINK tls no|opportunistic|yes\n\
          \x20 link LINK dnssec no|allow-downgrade|yes\n\
-         \x20 status [LINK]"
-    );
+         \x20 status [LINK]";
+
+fn usage() -> ! {
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn tls_mode(s: &str) -> Result<TlsMode, ExitCode> {
@@ -52,7 +57,7 @@ fn dnssec_mode(s: &str) -> Result<DnssecMode, ExitCode> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
-        usage();
+        help();
     }
     let d = Dotls::new();
     let has_flag = |f: &str| args.iter().any(|a| a == f);
