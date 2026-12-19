@@ -1,6 +1,6 @@
 ---
 name: sigmaos-dns-over-tls-maintenance
-description: Maintain SigmaOS-dns-over-tls (system): DNS-over-TLS
+description: "Maintain SigmaOS-dns-over-tls (system): DNS-over-TLS"
 ---
 
 # SigmaOS-dns-over-tls Maintenance & Parity Skill
