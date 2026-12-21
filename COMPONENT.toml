@@ -3,7 +3,7 @@ name = "SigmaOS-dns-over-tls"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "DNS-over-TLS"
+description = "SigmaOS-dns-over-tls — Networking component for SigmaOS."
 upstream = []
 
 [contract]
