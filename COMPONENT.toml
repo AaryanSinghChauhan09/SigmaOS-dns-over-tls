@@ -7,7 +7,7 @@ description = "real DNS-over-TLS management via systemd-resolved"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-dns-over-tls"]
 depends_on = []
 
 [maturity]
