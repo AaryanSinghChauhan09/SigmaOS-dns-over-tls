@@ -1,6 +1,6 @@
 # SigmaOS-dns-over-tls
 
-- **Description:** DNS-over-TLS
+- **Description:** SigmaOS-dns-over-tls — Networking component for SigmaOS.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~556 non-empty LOC
 - **Tests:** `tests/` present
