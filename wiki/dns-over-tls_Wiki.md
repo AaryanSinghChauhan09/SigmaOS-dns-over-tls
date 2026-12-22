@@ -4,7 +4,7 @@ DNS-over-TLS
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-dns-over-tls`
 - **Maturity:** Implemented
 - **Language:** rust
 
