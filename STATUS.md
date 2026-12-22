@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** DNS-over-TLS
+- **Description:** real DNS-over-TLS management via systemd-resolved
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-dns-over-tls` · Version `0.1.0` · Kind `networking` · Category `Networking`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
